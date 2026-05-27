@@ -1,0 +1,113 @@
+// RON grammar for tree-sitter (native DSL).
+// Translated from grammar.js.
+
+macro sep_by1(sep: rule_t, rule: rule_t) rule_t {
+    seq(rule, repeat(seq(sep, rule)))
+}
+
+macro sep_by(sep: rule_t, rule: rule_t) rule_t {
+    optional(sep_by1(sep, rule))
+}
+
+grammar {
+    language: "ron",
+    extras: [regexp(r"\s"), line_comment, block_comment],
+    externals: [_string_content, raw_string, float, block_comment],
+}
+
+rule source_file { seq(_value) }
+
+rule _value {
+    choice(array, map, struct, tuple, _literal, enum_variant)
+}
+
+rule enum_variant { identifier }
+
+rule array {
+    seq("[", sep_by(",", _value), optional(","), "]")
+}
+
+rule map {
+    seq("{", sep_by(",", map_entry), optional(","), "}")
+}
+
+rule struct { choice(unit_struct, _tuple_struct, _named_struct) }
+
+rule unit_struct { choice("()") }
+
+rule struct_name { identifier }
+
+rule _tuple_struct { seq(struct_name, tuple) }
+
+rule _named_struct {
+    seq(optional(struct_name), field(body, _struct_body))
+}
+
+rule _struct_body {
+    seq("(", sep_by(",", struct_entry), optional(","), ")")
+}
+
+rule tuple {
+    seq("(", sep_by1(",", _value), optional(","), ")")
+}
+
+rule map_entry { seq(_value, ":", _value) }
+
+rule struct_entry { seq(identifier, ":", _value) }
+
+rule _literal {
+    choice(string, char, boolean, integer, float, negative)
+}
+
+rule integer {
+    token(seq(choice(
+        regexp(r"[0-9][0-9_]*"),
+        regexp(r"0x[0-9a-fA-F_]+"),
+        regexp(r"0b[01_]+"),
+        regexp(r"0o[0-7_]+"),
+    )))
+}
+
+rule negative { seq("-", choice(integer, float)) }
+
+rule string {
+    seq(
+        alias(regexp(r#"b?""#), "\""),
+        repeat(choice(_escape_sequence, _string_content)),
+        token_immediate("\""),
+    )
+}
+
+rule char {
+    seq(
+        optional("b"),
+        "'",
+        optional(choice(_escape_sequence, regexp(r"[^\\']"))),
+        "'",
+    )
+}
+
+rule _escape_sequence {
+    choice(
+        prec(2, token_immediate(seq("\\", regexp(r#"[^abfnrtvxu'\"\\\?]"#)))),
+        prec(1, escape_sequence),
+    )
+}
+
+rule escape_sequence {
+    token_immediate(seq("\\", choice(
+        regexp(r"[^xu]"),
+        regexp(r"[0-7]{1,3}"),
+        regexp(r"u[0-9a-fA-F]{4}"),
+        regexp(r"u\{[0-9a-fA-F]+\}"),
+        regexp(r"x[0-9a-fA-F]{2}"),
+    )))
+}
+
+rule boolean { choice("true", "false") }
+
+rule identifier { regexp(r"(r#)?[_\p{XID_Start}][_\p{XID_Continue}]*") }
+
+rule comment { choice(line_comment, block_comment) }
+
+rule line_comment { token(seq("//", regexp(r".*"))) }
