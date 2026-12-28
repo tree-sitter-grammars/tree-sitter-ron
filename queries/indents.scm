@@ -5,8 +5,17 @@
   (struct)
 ] @indent
 
-[ "{" "}" ] @branch
+[
+  "{"
+  "}"
+] @branch
 
-[ "(" ")" ] @branch
+[
+  "("
+  ")"
+] @branch
 
-[ "[" "]" ] @branch
+[
+  "["
+  "]"
+] @branch
